@@ -1,0 +1,5 @@
+debug_pagination.py
+frontend.bat
+backend.bat
+venv/
+.vscode/

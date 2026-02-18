@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "sans-serif"],
+              display: ["Outfit", "sans-serif"],
+            },
+            colors: {
+              brand: {
+                50: "#f0f4ff",
+                100: "#d9e2ff",
+                500: "#4f46e5",
+                600: "#4338ca",
+                700: "#3730a3",
+              },
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        font-family: "Inter", sans-serif;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: "Outfit", sans-serif;
+      }
+
+      .glass {
+        background: rgba(255, 255, 255, 0.8);
+        -webkit-backdrop-filter: blur(8px);
+        backdrop-filter: blur(8px);
+      }
+
+      /* Simple toast animation */
+      @keyframes fade-in-up {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      .toast {
+        animation: fade-in-up 0.3s ease-out;
+      }
+
+      /* Custom Scrollbar */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 10px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+      }
+
+      .company-card {
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .company-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+      }
+    </style>
+  </head>
+  <body class="bg-gray-50 text-gray-900 h-screen flex flex-col overflow-hidden">
+    <!-- API Key Overlay -->
+    <div id="apiKeyOverlay" class="fixed inset-0 bg-slate-900/90 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+      <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 border border-slate-200">
+        <div class="w-16 h-16 bg-brand-50 rounded-2xl flex items-center justify-center mb-6 mx-auto">
+          <svg class="w-8 h-8 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+        </div>
+        <h2 class="text-3xl font-display font-bold mb-4 text-slate-800 text-center uppercase tracking-tight flex items-center justify-center gap-2">Career Harvester <span class="text-slate-400 font-light ml-2">|</span> <span class="text-slate-500 text-lg font-medium normal-case">职位收割机</span></h2>
+        <p class="text-slate-500 mb-8 text-center text-sm leading-relaxed">
+          Welcome back. Enter your DeepSeek API Key to unlock automated job hunting.<br />
+          <span class="text-[11px] opacity-60 block mt-1">欢迎回来。请输入您的 DeepSeek API Key 以开启自动求职。</span>
+          <span class="inline-flex items-center gap-1.5 text-[10px] text-emerald-600 font-medium bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-100 mt-4">
+            <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"></path></svg>
+            End-to-end encrypted session storage | 端到端加密会话存储
+          </span>
+        </p>
+        <input id="initialApiKey" type="password" class="w-full border-2 border-slate-100 rounded-xl px-4 py-3 mb-4 focus:outline-none focus:border-brand-500 transition-all text-center tracking-widest placeholder:tracking-normal" placeholder="sk-... | 请输入 API Key" />
+        <button id="enterAppBtn" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-brand-200 transition-all active:scale-[0.98]">LAUNCH APPLICATION | 启动应用</button>
+      </div>
+    </div>
+
+    <!-- Main App Layout -->
+    <div id="appContainer" class="flex flex-col h-full opacity-0 transition-opacity duration-700 bg-slate-50">
+      <!-- Header -->
+      <header class="glass sticky top-0 z-40 border-b border-slate-200/60 px-8 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 bg-brand-600 rounded-lg flex items-center justify-center text-white shadow-md">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+          </div>
+          <h1 class="text-xl font-display font-bold text-slate-900 tracking-tight">Career Harvester <span class="text-slate-400 font-light mx-2">|</span> <span class="text-slate-500 text-sm font-medium">职位收割机</span></h1>
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="flex flex-col items-end">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold"> Status | 系统状态</span>
+            <span id="backendStatus" class="text-xs font-semibold text-emerald-600 flex items-center gap-1.5">
+              <span class="relative flex h-2 w-2">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              Active | 已连接
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Content Area -->
+      <main class="flex-1 overflow-hidden flex">
+        <!-- Sidebar - Companies -->
+        <aside class="w-80 bg-white border-r border-slate-200 flex flex-col">
+          <div class="p-6 border-b border-slate-100 flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+              <h2 class="font-display font-bold text-slate-800 tracking-tight">Companies | 公司</h2>
+              <div class="flex gap-2">
+                <button id="importXlsxBtn" class="p-1 px-3 text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-lg text-xs font-bold transition-colors" title="Import from Excel">IMPORT | 导入</button>
+                <button id="addCompanyBtn" class="p-1 px-3 text-brand-600 bg-brand-50 hover:bg-brand-100 rounded-lg text-xs font-bold transition-colors">+ NEW | 添加</button>
+              </div>
+              <input type="file" id="xlsxFileInput" class="hidden" accept=".xlsx,.xls" />
+            </div>
+            
+            <div class="space-y-3 px-1">
+              <div class="flex flex-col gap-1.5">
+                <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex justify-between">
+                  <span>Max Pages Fetched | 最大抓取页数</span>
+                  <span id="maxPagesVal" class="text-brand-600">5</span>
+                </label>
+                <input id="maxPagesInput" type="range" min="1" max="500" value="100" class="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-brand-500" />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex justify-between">
+                  <span>Jobs Showed | 职位显示数量</span>
+                  <span id="jobLimitVal" class="text-brand-600">200</span>
+                </label>
+                <input id="jobLimitInput" type="range" min="10" max="2000" step="10" value="200" class="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-brand-500" />
+              </div>
+            </div>
+
+            <button id="startAllBtn" class="w-full bg-slate-900 hover:bg-slate-800 text-white py-2.5 rounded-xl text-xs font-bold shadow-md shadow-slate-200 transition-all flex items-center justify-center gap-2">
+              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+              RUN ALL QUEUES | 启动全部
+            </button>
+            
+            <div id="taskControls" class="hidden flex gap-2 pt-1">
+              <button id="pauseTaskBtn" class="flex-1 bg-amber-500 hover:bg-amber-600 text-white py-2 rounded-xl text-[10px] font-bold transition-all flex items-center justify-center gap-1.5">
+                <svg id="pauseIcon" class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
+                <span id="pauseBtnText">PAUSE | 暂停</span>
+              </button>
+              <button id="cancelTaskBtn" class="flex-1 bg-rose-500 hover:bg-rose-600 text-white py-2 rounded-xl text-[10px] font-bold transition-all flex items-center justify-center gap-1.5">
+                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z" clip-rule="evenodd"></path></svg>
+                STOP | 停止
+              </button>
+              <button id="resetServerBtn" class="flex-1 bg-slate-400 hover:bg-slate-500 text-white py-2 rounded-xl text-[10px] font-bold transition-all flex items-center justify-center gap-1.5" title="Clear all tasks on server">
+                RESET | 重置
+              </button>
+            </div>
+          </div>
+
+          <div id="companiesList" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/30">
+            <div class="flex flex-col items-center justify-center py-12 text-slate-400 opacity-60">
+              <svg class="w-10 h-10 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+              <span class="text-xs font-medium uppercase tracking-widest">Initializing初始化中...</span>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Main Panel - Jobs & Logs -->
+        <section class="flex-1 flex flex-col bg-white overflow-hidden">
+          <!-- Job Table -->
+          <div class="flex-1 overflow-hidden flex flex-col p-8">
+            <div class="flex justify-between items-baseline mb-6">
+              <div class="flex gap-3">
+                <button id="refreshJobsBtn" class="px-4 py-2 text-slate-600 bg-slate-50 hover:bg-slate-100 rounded-xl text-xs font-bold transition-all border border-slate-200 flex items-center gap-2">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                  REFRESH | 刷新
+                </button>
+                <button id="downloadExcelBtn" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-100 transition-all flex items-center gap-2">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                  EXPORT XLSX | 导出表格
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/60 shadow-sm flex-1 overflow-hidden flex flex-col">
+              <div class="overflow-x-auto overflow-y-auto flex-1">
+                <table class="min-w-full text-sm">
+                  <thead class="bg-slate-50/80 sticky top-0 z-10 backdrop-blur-sm border-b border-slate-100">
+                    <tr>
+                      <th class="px-6 py-4 text-left text-[10px] font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap">Source | 来源</th>
+                      <th class="px-6 py-4 text-left text-[10px] font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap">Opportunity & Role | 职位</th>
+                      <th class="px-6 py-4 text-left text-[10px] font-bold text-slate-400 uppercase tracking-widest">Location | 地点</th>
+                      <th class="px-6 py-4 text-left text-[10px] font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap">Posted | 发布时间</th>
+                                            <th class="px-6 py-4 text-left text-[10px] font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap">Expiry | 截止时间</th>
+                      <th class="px-6 py-4 text-right text-[10px] font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap">Fetched at| 抓取时间</th>
+                      <th class="px-6 py-4 text-right text-[10px] font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap">Action | 申请链接</th>
+                    </tr>
+                  </thead>
+                  <tbody id="jobsTableBody" class="divide-y divide-slate-100">
+                    <!-- Jobs rows -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Logger / Status -->
+          <div class="h-56 bg-slate-900 shadow-2xl overflow-hidden flex flex-col mx-8 mb-8 rounded-2xl border border-slate-800">
+            <div class="bg-slate-800/50 px-4 py-2 border-b border-slate-700 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="flex gap-1.5">
+                  <div class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></div>
+                  <div class="w-2.5 h-2.5 rounded-full bg-amber-500/80"></div>
+                  <div class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></div>
+                </div>
+                <span class="text-[10px] font-mono font-bold text-slate-500 ml-2">TERMINAL OUTPUT | 系统终端输出</span>
+              </div>
+              <div id="tokenCounter" class="text-[10px] font-mono text-slate-400 font-medium">AI TOKENS: 0</div>
+            </div>
+            <div class="flex-1 p-4 font-mono text-xs overflow-y-auto leading-relaxed custom-terminal text-slate-400" id="logPanel">
+              <div class="text-emerald-500 opacity-60">System initialized... | 系统已初始化...</div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="modalBackdrop" class="fixed inset-0 bg-slate-900/60 hidden z-50 flex items-center justify-center backdrop-blur-sm transition-all">
+      <!-- Add Company Modal -->
+      <div id="addCompanyModal" class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md hidden border border-slate-100 scale-100 transition-transform">
+        <h3 class="text-2xl font-display font-bold mb-2 text-slate-800">Add Target | 添加公司</h3>
+        <p class="text-sm text-slate-500 mb-8">Specify the credentials for the company recruitment portal. 目标公司的官方招聘列表网页url。</p>
+
+        <div class="space-y-5 mb-8">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Company Entity | 公司名称</label>
+            <input id="newCompanyName" type="text" class="w-full border-2 border-slate-100 rounded-xl px-4 py-3 focus:outline-none focus:border-brand-500 transition-all font-medium text-slate-700" placeholder="e.g. OpenAI" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Career URL Path | 招聘列表页面链接</label>
+            <input id="newCompanyUrl" type="text" class="w-full border-2 border-slate-100 rounded-xl px-4 py-3 focus:outline-none focus:border-brand-500 transition-all font-medium text-slate-700" placeholder="https://openai.com/careers" />
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <button id="confirmAddCompany" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-brand-100 transition-all">CONFIRM | 添加</button>
+          <button id="cancelAddCompany" class="w-full py-3 text-slate-400 hover:text-slate-600 font-bold text-sm transition-colors">CANCEL | 取消</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // State
+      const state = {
+        backend: localStorage.getItem("backend") || "http://localhost:8000",
+        appToken: localStorage.getItem("appToken") || "changeme",
+        apiKey: sessionStorage.getItem("dsApiKey") || null,
+        companies: [],
+        tasks: {}, // company_id -> { processing: bool, logs: [] }
+        tokenUsage: JSON.parse(localStorage.getItem("tokenUsage")) || { prompt: 0, completion: 0, total: 0 },
+        isPaused: false,
+        isCancelled: false,
+        globalProcessing: false,
+        isBatchProcessing: false,
+      };
+
+      function escapeHtml(s) {
+        if (!s) return "";
+        const div = document.createElement("div");
+        div.textContent = s;
+        return div.innerHTML;
+      }
+
+      // UI Refs
+      const els = {
+        overlay: document.getElementById("apiKeyOverlay"),
+        initialKeyInput: document.getElementById("initialApiKey"),
+        enterBtn: document.getElementById("enterAppBtn"),
+        app: document.getElementById("appContainer"),
+        backendStatus: document.getElementById("backendStatus"),
+        companiesList: document.getElementById("companiesList"),
+        jobsTableBody: document.getElementById("jobsTableBody"),
+        logPanel: document.getElementById("logPanel"),
+        addCompanyBtn: document.getElementById("addCompanyBtn"),
+        modalBackdrop: document.getElementById("modalBackdrop"),
+        addCompanyModal: document.getElementById("addCompanyModal"),
+        confirmAddCompany: document.getElementById("confirmAddCompany"),
+        cancelAddCompany: document.getElementById("cancelAddCompany"),
+        newCompanyName: document.getElementById("newCompanyName"),
+        newCompanyUrl: document.getElementById("newCompanyUrl"),
+        refreshJobsBtn: document.getElementById("refreshJobsBtn"),
+        downloadExcelBtn: document.getElementById("downloadExcelBtn"),
+        startAllBtn: document.getElementById("startAllBtn"),
+        maxPagesInput: document.getElementById("maxPagesInput"),
+        maxPagesVal: document.getElementById("maxPagesVal"),
+        jobLimitInput: document.getElementById("jobLimitInput"),
+        jobLimitVal: document.getElementById("jobLimitVal"),
+        taskControls: document.getElementById("taskControls"),
+        pauseTaskBtn: document.getElementById("pauseTaskBtn"),
+        pauseBtnText: document.getElementById("pauseBtnText"),
+        pauseIcon: document.getElementById("pauseIcon"),
+        cancelTaskBtn: document.getElementById("cancelTaskBtn"),
+        importXlsxBtn: document.getElementById("importXlsxBtn"),
+        xlsxFileInput: document.getElementById("xlsxFileInput"),
+        resetServerBtn: document.getElementById("resetServerBtn"),
+      };
+
+      // --- Persistence ---
+      function saveSettings() {
+        localStorage.setItem("maxPages", els.maxPagesInput.value);
+        localStorage.setItem("jobLimit", els.jobLimitInput.value);
+        els.maxPagesVal.textContent = els.maxPagesInput.value;
+        els.jobLimitVal.textContent = els.jobLimitInput.value;
+      }
+      
+      function loadSettings() {
+        const mp = localStorage.getItem("maxPages") || 100;
+        const jl = localStorage.getItem("jobLimit") || 200;
+        els.maxPagesInput.value = mp;
+        els.jobLimitInput.value = jl;
+        els.maxPagesVal.textContent = mp;
+        els.jobLimitVal.textContent = jl;
+        updateTokenDisplay();
+      }
+      
+      function updateTokenDisplay() {
+        const counter = document.getElementById("tokenCounter");
+        if (counter) {
+          counter.textContent = `AI TOKENS | AI代币: ${state.tokenUsage.total.toLocaleString()}`;
+        }
+      }
+
+      // --- Logger ---
+      function log(msg, type = "info") {
+        const div = document.createElement("div");
+        const ts = new Date().toLocaleTimeString("en-GB", { hour12: false });
+
+        let colorClass = "text-slate-400";
+        let prefix = "●";
+
+        if (type === "error") {
+          colorClass = "text-rose-400";
+          prefix = "✖";
+        }
+        if (type === "success") {
+          colorClass = "text-emerald-400";
+          prefix = "✔";
+        }
+        if (type === "info") {
+          colorClass = "text-indigo-400";
+        }
+
+        div.className = `mb-1.5 flex gap-2 items-start ${colorClass}`;
+        div.innerHTML = `
+          <span class="opacity-40 tabular-nums text-[10px] mt-0.5">${ts}</span>
+          <span class="opacity-80">${prefix}</span>
+          <span class="flex-1">${msg}</span>
+        `;
+
+        els.logPanel.appendChild(div);
+        els.logPanel.scrollTop = els.logPanel.scrollHeight;
+      }
+
+      // --- Initialization ---
+      function init() {
+        loadSettings();
+        if (state.apiKey) {
+          els.overlay.classList.add("hidden");
+          els.app.classList.remove("opacity-0");
+          checkBackend();
+        } else {
+          els.overlay.classList.remove("hidden");
+        }
+      }
+
+      els.enterBtn.addEventListener("click", () => {
+        const key = els.initialKeyInput.value.trim();
+        if (!key) {
+          alert("Please enter a valid API Key. 请输入有效的API密钥。");
+          return;
+        }
+        state.apiKey = key;
+        sessionStorage.setItem("dsApiKey", key);
+        els.overlay.classList.add("hidden");
+        els.app.classList.remove("opacity-0");
+        checkBackend();
+      });
+
+      async function checkBackend() {
+        try {
+          const res = await fetch(`${state.backend}/health`);
+          if (res.ok) {
+            els.backendStatus.textContent = "Connected 连接";
+            els.backendStatus.classList.add("text-green-600");
+            loadCompanies();
+            loadJobs();
+          } else {
+            throw new Error("Health check failed 健康检查失败");
+          }
+        } catch (e) {
+          els.backendStatus.textContent = "Disconnected 断开连接";
+          els.backendStatus.classList.remove("text-green-600");
+          els.backendStatus.classList.add("text-red-600");
+          log("Backend connection failed. Is the server running? 后端连接失败。服务器是否运行？", "error");
+        }
+      }
+
+      // --- Companies ---
+      async function loadCompanies() {
+        try {
+          const res = await fetch(`${state.backend}/companies`, {
+            headers: { "X-APP-TOKEN": state.appToken },
+          });
+          const data = await res.json();
+          state.companies = data.companies || [];
+          renderCompanies();
+        } catch (e) {
+          log("Failed to load companies. 加载公司失败。", "error");
+        }
+      }
+
+      function renderCompanies() {
+        els.companiesList.innerHTML = "";
+        if (state.companies.length === 0) {
+          els.companiesList.innerHTML = `
+            <div class="flex flex-col items-center justify-center py-12 text-slate-400">
+               <span class="text-[10px] font-bold uppercase tracking-widest opacity-50">Queue Empty | 队列为空</span>
+            </div>`;
+          return;
+        }
+
+        state.companies.forEach((c) => {
+          const item = document.createElement("div");
+          item.className = "company-card bg-white p-4 rounded-xl border border-slate-100 shadow-sm relative overflow-hidden group";
+
+          const isProcessing = state.tasks[c.company_id]?.processing;
+
+          item.innerHTML = `
+                ${isProcessing ? '<div class="absolute top-0 left-0 w-1 h-full bg-brand-500 animate-pulse"></div>' : ""}
+                <div class="flex justify-between items-center">
+                    <div class="flex-1 min-w-0 pr-4">
+                        <div class="font-bold text-slate-800 truncate leading-tight">${c.name}</div>
+                        <div class="flex items-center gap-1.5 mt-1">
+                          <span class="w-1.5 h-1.5 rounded-full ${isProcessing ? "bg-amber-400 animate-ping" : "bg-slate-300"}"></span>
+                          <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">${isProcessing ? "Harvesting | 正在抓取" : "Idle | 空闲"}</span>
+                        </div>
+                    </div>
+                    <button class="fetch-btn w-10 h-10 flex items-center justify-center rounded-full ${isProcessing || state.globalProcessing ? "bg-slate-100 text-slate-400 cursor-not-allowed" : "bg-brand-50 text-brand-600 hover:bg-brand-600 hover:text-white hover:scale-110 active:scale-95"} transition-all shadow-sm" title="Refresh Queue" ${isProcessing || state.globalProcessing ? "disabled" : ""}>
+                        <svg class="w-4 h-4 ${isProcessing ? "animate-spin" : ""}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    </button>
+                </div>
+            `;
+
+          const btn = item.querySelector(".fetch-btn");
+          btn.onclick = () => startScrape(c);
+          els.companiesList.appendChild(item);
+        });
+      }
+
+      // --- Core Scraping Logic (The "Hybrid" Flow) ---
+      async function startScrape(company) {
+        if (!state.apiKey) return alert("Missing API Key");
+
+        // 1. Mark as processing
+        state.tasks[company.company_id] = { processing: true };
+        renderCompanies();
+        log(`Starting extraction for ${company.name}... 开始提取 ${company.name}...`);
+
+        try {
+          // 2. Start Task Backend (Playwright)
+          log(`--> [Backend] Launching browser for ${company.name}... 启动浏览器 ${company.name}...`);
+          const startRes = await fetch(`${state.backend}/task/start`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-APP-TOKEN": state.appToken },
+            body: JSON.stringify({ company: company.name, start_url: company.career_url }),
+          });
+
+          if (!startRes.ok) throw new Error(await startRes.text());
+          const { task_id } = await startRes.json();
+          var currentTaskId = task_id;
+          log(`--> [Backend] Page access successful. Task ID: ${task_id.substring(0, 8)}... 页面访问成功。任务ID: ${task_id.substring(0, 8)}...`, "success");
+
+          let pagesProcessed = 0;
+          let finished = false;
+          const maxPages = parseInt(els.maxPagesInput.value) || 100;
+          
+          els.taskControls.classList.remove("hidden");
+          state.isCancelled = false;
+          state.isPaused = false;
+          updatePauseUI();
+
+          // Loop for Pagination
+          while (!finished && pagesProcessed < maxPages) {
+            // Check for cancellation
+            if (state.isCancelled) {
+              log("Task cancelled by user. 任务已被用户取消。", "error");
+              break;
+            }
+
+            // Handle Pause
+            while (state.isPaused && !state.isCancelled) {
+              await new Promise(r => setTimeout(r, 500));
+            }
+            if (state.isCancelled) break;
+            // 3. Get HTML from Backend
+            log(`--> [Backend] Fetching page content... 获取页面内容...`);
+            const pageRes = await fetch(`${state.backend}/task/${task_id}/page`, {
+              headers: { "X-APP-TOKEN": state.appToken },
+            });
+            if (!pageRes.ok) throw new Error("Failed to get page content");
+            const pageData = await pageRes.json();
+
+            // 4. Send to DeepSeek (Frontend)
+            log(`--> [AI] Sending ${pageData.html.length} chars to DeepSeek... 发送 ${pageData.html.length} 字符到DeepSeek...`);
+
+            const prompt = `
+You are a JSON job extractor. Extract job postings from this HTML.
+Return ONLY valid JSON with this schema:
+{
+  "jobs": [
+    { 
+      "job_title": "", 
+      "location": "",  
+      "launch_date": "", 
+      "expiry_date": "", 
+      "apply_url": "", 
+      "description": "", 
+      "source_url": "" 
+    }
+  ]
+}
+
+Extraction Rules:
+1. Extract ALL jobs found in the page
+2. For each job field:
+   - job_title: Extract from position title element
+   - location: Extract location/region information
+   - launch_date: If the page shows job launch/publish date or posted-on date, extract it; otherwise leave empty
+   - expiry_date: If the page shows application deadline or expiry date, extract it; otherwise leave empty
+   - apply_url: If application link exists, use absolute URL
+   - description: Job description (if available in current page)
+   - source_url: Current page URL
+
+3. URL Handling:
+   - For apply_url, if not directly available, leave empty string
+
+4. Validation:
+   - Ensure all jobs are extracted, even if some fields are empty
+`;
+
+            const aiRes = await fetch("https://api.deepseek.com/chat/completions", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${state.apiKey}`,
+              },
+              body: JSON.stringify({
+                model: "deepseek-chat",
+                messages: [
+                  { role: "system", content: prompt },
+                  { role: "user", content: `HTML:\n${pageData.html.substring(0, 100000)}\n\nCurrent URL: ${pageData.url}` },
+                ],
+                temperature: 0,
+                response_format: { type: "json_object" },
+              }),
+            });
+
+            if (!aiRes.ok) throw new Error(`DeepSeek API Error: ${aiRes.status}`);
+            const aiJson = await aiRes.json();
+            const content = aiJson.choices[0].message.content;
+            const parsed = JSON.parse(content);
+
+            // Log token usage
+            if (aiJson.usage) {
+              const usage = aiJson.usage;
+              state.tokenUsage.prompt += usage.prompt_tokens || 0;
+              state.tokenUsage.completion += usage.completion_tokens || 0;
+              state.tokenUsage.total += usage.total_tokens || 0;
+              
+              localStorage.setItem("tokenUsage", JSON.stringify(state.tokenUsage));
+              updateTokenDisplay();
+
+              log(`Tokens used: +${usage.total_tokens} | Session Total: ${state.tokenUsage.total}`, "info");
+            }
+
+            log(`--> [AI] Found ${parsed.jobs?.length || 0} jobs. | 发现 ${parsed.jobs?.length || 0} 个职位。`);
+
+            // 5. Store jobs in Backend
+            if (parsed.jobs && parsed.jobs.length > 0) {
+              // Normalize source_url
+              parsed.jobs.forEach((j) => {
+                if (!j.source_url) j.source_url = pageData.url;
+              });
+
+              await fetch(`${state.backend}/task/${task_id}/store-jobs`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-APP-TOKEN": state.appToken },
+                body: JSON.stringify({ jobs: parsed.jobs }),
+              });
+              log(`--> [Backend] Saved ${parsed.jobs.length} jobs. | 已保存 ${parsed.jobs.length} 个职位。`, "success");
+              loadJobs(); // Refresh table live
+            }
+
+            // 6. Handle Pagination (Manual Backend)
+            if (pagesProcessed < maxPages - 1) {
+              log(`--> [Backend] Checking for next page... | 正在检查下一页...`);
+              const navRes = await fetch(`${state.backend}/task/${task_id}/next-page`, {
+                method: "POST",
+                headers: { "X-APP-TOKEN": state.appToken },
+              });
+
+              if (navRes.ok) {
+                const navData = await navRes.json();
+                if (navData.success) {
+                  pagesProcessed++;
+                  log(`--> [Backend] Pagination success: ${navData.message} | 翻页成功：${navData.message}`);
+                } else {
+                  finished = true;
+                  log(`--> [Backend] Pagination finished: ${navData.message} | 翻页完成：${navData.message}`);
+                }
+              } else {
+                finished = true;
+                log(`--> [Backend] Pagination request failed | 翻页请求失败`);
+              }
+            } else {
+              finished = true;
+              log("Max pages reached. | 已达到最大页数。");
+            }
+
+            // Yield and throttle
+            await new Promise((r) => setTimeout(r, 1000));
+          }
+
+          // 7. Close Task
+          await fetch(`${state.backend}/task/${task_id}/close`, {
+            method: "POST",
+            headers: { "X-APP-TOKEN": state.appToken },
+          });
+          log("Task " + (state.isCancelled ? "stopped | 已停止" : "completed | 已完成") + ".", state.isCancelled ? "error" : "success");
+        } catch (e) {
+          log(`Error: ${e.message} | 错误：${e.message}`, "error");
+        } finally {
+          if (typeof currentTaskId !== 'undefined' && currentTaskId) {
+            try {
+              await fetch(`${state.backend}/task/${currentTaskId}/close`, {
+                method: "POST",
+                headers: { "X-APP-TOKEN": state.appToken },
+              });
+              log(`--> [Backend] Task closed. | 任务已关闭。`, "info");
+            } catch (err) { console.error(err); }
+          }
+          state.tasks[company.company_id] = { processing: false };
+          state.globalProcessing = false;
+          if (!state.isBatchProcessing) {
+            els.taskControls.classList.add("hidden");
+          }
+          renderCompanies();
+        }
+      }
+
+      // --- Task Control Handlers ---
+      function updatePauseUI() {
+        if (state.isPaused) {
+          els.pauseBtnText.textContent = "RESUME | 继续";
+          els.pauseTaskBtn.classList.replace("bg-amber-500", "bg-emerald-500");
+          els.pauseTaskBtn.classList.replace("hover:bg-amber-600", "hover:bg-emerald-600");
+          els.pauseIcon.innerHTML = `<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path>`;
+        } else {
+          els.pauseBtnText.textContent = "PAUSE | 暂停";
+          els.pauseTaskBtn.classList.replace("bg-emerald-500", "bg-amber-500");
+          els.pauseTaskBtn.classList.replace("hover:bg-emerald-600", "hover:bg-amber-600");
+          els.pauseIcon.innerHTML = `<path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path>`;
+        }
+      }
+
+      els.pauseTaskBtn.addEventListener("click", () => {
+        state.isPaused = !state.isPaused;
+        updatePauseUI();
+        log(state.isPaused ? "Task paused. 任务已暂停。" : "Task resumed. 任务已继续。", "info");
+      });
+
+      els.cancelTaskBtn.addEventListener("click", () => {
+        if (confirm("Stop current task? 停止当前任务？")) {
+          state.isCancelled = true;
+          state.isPaused = false;
+        }
+      });
+      
+      els.maxPagesInput.addEventListener("input", saveSettings);
+      els.jobLimitInput.addEventListener("input", saveSettings);
+
+      // --- Batch Import ---
+      els.importXlsxBtn.addEventListener("click", () => els.xlsxFileInput.click());
+
+      els.xlsxFileInput.addEventListener("change", async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        log(`Uploading [${file.name}] for batch import... 正在上传并批量导入...`);
+        
+        try {
+          const res = await fetch(`${state.backend}/companies/upload`, {
+            method: "POST",
+            headers: { "X-APP-TOKEN": state.appToken },
+            body: formData,
+          });
+
+          if (res.ok) {
+            const result = await res.json();
+            log(`Import successful! Added ${result.count} new companies. 导入完成，新增 ${result.count} 家公司。`, "success");
+            loadCompanies();
+          } else {
+            const err = await res.text();
+            log(`Import failed: ${err} 导入失败。`, "error");
+          }
+        } catch (err) {
+          log(`Network error during import: ${err.message} | 导入过程中发生网络错误：${err.message}`, "error");
+        } finally {
+          els.xlsxFileInput.value = ""; // Reset
+        }
+      });
+
+      // --- Jobs Table ---
+      async function loadJobs() {
+        try {
+          const limit = els.jobLimitInput.value || 200;
+          const res = await fetch(`${state.backend}/jobs?limit=${limit}`, { headers: { "X-APP-TOKEN": state.appToken } });
+          const data = await res.json();
+          renderJobs(data.rows || []);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      function renderJobs(rows) {
+        if (rows.length === 0) {
+          els.jobsTableBody.innerHTML = `<tr><td colspan="7" class="px-6 py-12 text-center text-slate-400 font-medium">No results found in the database. | 数据库中未发现结果。</td></tr>`;
+          return;
+        }
+
+        els.jobsTableBody.innerHTML = rows
+          .map(
+            (r) => `
+            <tr class="hover:bg-slate-50/50 transition-colors group">
+                <td class="px-6 py-4 whitespace-nowrap">
+                   <div class="flex items-center gap-2">
+                     <span class="w-2 h-2 rounded-full bg-slate-200 group-hover:bg-brand-400 transition-colors"></span>
+                     <span class="font-bold text-slate-700">${r.company}</span>
+                   </div>
+                </td>
+                <td class="px-6 py-4">
+                    <div class="font-bold text-slate-900 leading-tight">${r.job_title}</div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap max-w-xs">
+                    <div class="flex items-center gap-1.5 text-slate-500">
+                      <span class="text-xs font-medium">${r.location}</span>
+                    </div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="flex flex-col">
+                       <span class="text-xs font-bold text-slate-600">${r.launch_date || "N/A | 无"}</span>
+                    </div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="flex flex-col">
+                       <span class="text-xs font-bold text-slate-600">${r.expiry_date || "N/A | 无"}</span>
+                    </div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-right">
+                    <span class="text-[10px] tabular-nums font-mono text-slate-400 font-bold">${r.scraped_at ? new Date(r.scraped_at).toLocaleDateString() : "Pending | 等待"}</span>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-right">
+                    <div class="flex justify-end gap-1.5">
+                      ${(() => {
+                        const targetUrl = r.apply_url || r.source_url;
+                        if (!targetUrl) return "";
+                        const isApply = !!r.apply_url;
+                        return `<a href="${escapeHtml(targetUrl)}" target="_blank" 
+                                  class="p-2 ${isApply ? 'text-indigo-600 bg-indigo-50 hover:bg-brand-600 hover:text-white' : 'text-slate-400 bg-slate-50 hover:bg-slate-200 hover:text-slate-700'} rounded-lg transition-all" 
+                                  title="${isApply ? 'Apply Now | 立即申请' : 'Source Portal | 查看原文'}">
+                                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="${isApply ? '0 0 11 11' : '0 0 24 24'}">
+                                    ${isApply 
+                                      ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 1L1 10M1 10h9v9"></path>' 
+                                      : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.828a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path>'}
+                                  </svg>
+                                </a>`;
+                      })()}
+                    </div>
+                </td>
+            </tr>
+        `,
+          )
+          .join("");
+      }
+
+      els.refreshJobsBtn.addEventListener("click", () => {
+        loadJobs();
+        log("Refreshed jobs table. 刷新职位表格。");
+      });
+
+      // Excel download
+      els.downloadExcelBtn.addEventListener("click", async () => {
+        try {
+          const limit = els.jobLimitInput.value || 200;
+          const res = await fetch(`${state.backend}/jobs?limit=${limit}`, {
+            headers: { "X-APP-TOKEN": state.appToken },
+          });
+          const data = await res.json();
+          const rows = data.rows || [];
+
+          if (rows.length === 0) {
+            alert("No jobs to export. 没有职位要导出。");
+            return;
+          }
+
+          // Prepare data for Excel
+          const excelData = rows.map((r) => ({
+            Company: r.company || "",
+            "Job Title": r.job_title || "",
+            Location: r.location || "",
+            "Launch Date": r.launch_date || "",
+            "Expiry Date": r.expiry_date || "",
+            "Last Fetched": r.scraped_at ? new Date(r.scraped_at).toLocaleString() : "",
+            "Apply URL": r.apply_url || "",
+            "Source URL": r.source_url || "",
+            Description: r.description || "",
+          }));
+
+          // Create workbook
+          const ws = XLSX.utils.json_to_sheet(excelData);
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, "Jobs");
+
+          // Generate filename with timestamp
+          const now = new Date();
+          const timestamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}_${String(now.getHours()).padStart(2, "0")}-${String(now.getMinutes()).padStart(2, "0")}`;
+          const filename = `jobs_export_${timestamp}.xlsx`;
+
+          // Download
+          XLSX.writeFile(wb, filename);
+          log(`Exported ${rows.length} jobs to ${filename} 导出了 ${rows.length} 个职位到 ${filename}`, "success");
+        } catch (e) {
+          log(`Excel export failed: ${e.message} 导出Excel失败：${e.message}`, "error");
+        }
+      });
+
+      // Start All companies sequentially
+      els.startAllBtn.addEventListener("click", async () => {
+        if (state.companies.length === 0) {
+          alert("No companies to process. 没有公司要处理。");
+          return;
+        }
+
+        const confirmMsg = `Start scraping for all ${state.companies.length} companies? They will run sequentially. 开始抓取所有 ${state.companies.length} 公司？它们将按顺序运行。`;
+        if (!confirm(confirmMsg)) return;
+
+        els.startAllBtn.disabled = true;
+        els.startAllBtn.textContent = "Running... 运行中...";
+        state.isBatchProcessing = true;
+        
+        log(`Starting batch processing for ${state.companies.length} companies... 开始批量处理 ${state.companies.length} 家公司...`, "info");
+ 
+        try {
+          for (const company of state.companies) {
+            try {
+              log(`[Start All] Processing ${company.name}... 处理 ${company.name}...`, "info");
+              await startScrape(company);
+              log(`[Start All] Completed ${company.name} 完成 ${company.name}`, "success");
+            } catch (e) {
+              log(`[Start All] Failed ${company.name}: ${e.message} 失败 ${company.name}：${e.message}`, "error");
+            }
+            // Small delay between companies
+            await new Promise((r) => setTimeout(r, 2000));
+            if (state.isCancelled) break;
+          }
+          log("[Start All] All companies completed. 所有公司完成。", "success");
+        } finally {
+          els.startAllBtn.disabled = false;
+          els.startAllBtn.textContent = "Start All 开始所有";
+          state.isBatchProcessing = false;
+          els.taskControls.classList.add("hidden");
+        }
+      });
+
+      els.resetServerBtn.addEventListener("click", async () => {
+        if (!confirm("Clear all active browser tasks on server? | 是否清除服务器上所有活动任务？")) return;
+        try {
+          const res = await fetch(`${state.backend}/tasks/clear`, {
+            method: "POST",
+            headers: { "X-APP-TOKEN": state.appToken },
+          });
+          const data = await res.json();
+          log(`Cleared ${data.cleared} tasks. | 已清除 ${data.cleared} 个任务。`, "success");
+          Object.keys(state.tasks).forEach(id => state.tasks[id].processing = false);
+          state.globalProcessing = false;
+          state.isBatchProcessing = false;
+          els.taskControls.classList.add("hidden");
+          renderCompanies();
+        } catch (e) {
+          log(`Reset failed: ${e.message}`, "error");
+        }
+      });
+
+      // --- Add Company Modal ---
+      els.addCompanyBtn.addEventListener("click", () => {
+        els.modalBackdrop.classList.remove("hidden");
+        els.addCompanyModal.classList.remove("hidden");
+      });
+
+      window.closeModal = () => {
+        els.modalBackdrop.classList.add("hidden");
+        els.addCompanyModal.classList.add("hidden");
+        els.newCompanyName.value = "";
+        els.newCompanyUrl.value = "";
+      };
+
+      els.cancelAddCompany.addEventListener("click", window.closeModal);
+
+      els.confirmAddCompany.addEventListener("click", async () => {
+        const name = els.newCompanyName.value.trim();
+        const url = els.newCompanyUrl.value.trim();
+        if (!name || !url) return alert("Please fill both fields. 请填写两个字段。");
+
+        try {
+          const res = await fetch(`${state.backend}/company/create`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-APP-TOKEN": state.appToken },
+            body: JSON.stringify({ name, career_url: url }),
+          });
+          if (res.ok) {
+            log(`Added company: ${name} | 已添加公司：${name}`, "success");
+            closeModal();
+            loadCompanies();
+          } else {
+          alert("Failed: " + (await res.text()) + " 失败：" + (await res.text()));
+          }
+        } catch (e) {
+          alert("Error: " + e.message + " 错误：" + e.message);
+        }
+      });
+
+      // Start
+      init();
+    </script>
+  </body>
+</html>
